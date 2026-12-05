@@ -309,7 +309,7 @@ class TestHttpxClientBehavior:
             return chunks
 
         result = asyncio.run(collect())
-        assert any("Error" in chunk or "GEMINI_API_KEY" in chunk for chunk in result)
+        assert result == ["[[LUMINA_ERROR:not_configured]]"]
 
     def test_stream_claude_no_api_key_yields_error(self, monkeypatch):
         """Sin ANTHROPIC_API_KEY, stream_claude debe emitir un mensaje de error."""
@@ -325,7 +325,7 @@ class TestHttpxClientBehavior:
             return chunks
 
         result = asyncio.run(collect())
-        assert any("Error" in chunk or "ANTHROPIC_API_KEY" in chunk for chunk in result)
+        assert result == ["[[LUMINA_ERROR:not_configured]]"]
 
     def test_stream_gemini_maps_claude_model_to_gemini(self, monkeypatch):
         """Si el modelo contiene 'claude', debe redirigir a Gemini."""

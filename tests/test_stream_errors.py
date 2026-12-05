@@ -87,7 +87,7 @@ class TestStreamGeminiErrors:
         from app.routes.ai.ai import stream_gemini
 
         chunks = await collect_stream(stream_gemini({}, "gemini-2.5-flash-lite"))
-        assert any("GEMINI_API_KEY" in c or "Error" in c for c in chunks)
+        assert chunks == ["[[LUMINA_ERROR:not_configured]]"]
 
     @pytest.mark.asyncio
     async def test_429_rate_limit_yields_friendly_message(self, monkeypatch):
@@ -99,7 +99,7 @@ class TestStreamGeminiErrors:
             chunks = await collect_stream(stream_gemini({}, "gemini-2.5-flash-lite"))
 
         assert len(chunks) == 1
-        assert "límite" in chunks[0] or "respiro" in chunks[0] or "🌟" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:too_many_requests]]"
 
     @pytest.mark.asyncio
     async def test_503_overload_yields_friendly_message(self, monkeypatch):
@@ -111,7 +111,7 @@ class TestStreamGeminiErrors:
             chunks = await collect_stream(stream_gemini({}, "gemini-2.5-flash-lite"))
 
         assert len(chunks) == 1
-        assert "ocupada" in chunks[0] or "☕" in chunks[0] or "📭" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:overloaded]]"
 
     @pytest.mark.asyncio
     async def test_500_server_error_yields_generic_message(self, monkeypatch):
@@ -123,7 +123,7 @@ class TestStreamGeminiErrors:
             chunks = await collect_stream(stream_gemini({}, "gemini-2.5-flash-lite"))
 
         assert len(chunks) == 1
-        assert "técnico" in chunks[0] or "🛠️" in chunks[0] or "paciencia" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:temporary]]"
 
     @pytest.mark.asyncio
     async def test_401_unauthorized_yields_generic_message(self, monkeypatch):
@@ -136,7 +136,7 @@ class TestStreamGeminiErrors:
 
         assert len(chunks) == 1
         # Cae en el else
-        assert "técnico" in chunks[0] or "🛠️" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:temporary]]"
 
     @pytest.mark.asyncio
     async def test_502_bad_gateway_yields_generic_message(self, monkeypatch):
@@ -147,7 +147,7 @@ class TestStreamGeminiErrors:
 
             chunks = await collect_stream(stream_gemini({}, "gemini-2.5-flash-lite"))
 
-        assert "técnico" in chunks[0] or "🛠️" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:temporary]]"
 
     @pytest.mark.asyncio
     async def test_network_exception_yields_error_message(self, monkeypatch):
@@ -172,7 +172,7 @@ class TestStreamGeminiErrors:
             chunks = await collect_stream(stream_gemini({}, "gemini-2.5-flash-lite"))
 
         assert len(chunks) == 1
-        assert "técnico" in chunks[0] or "Lumina" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:temporary]]"
 
     @pytest.mark.asyncio
     async def test_successful_stream_yields_text(self, monkeypatch):
@@ -270,7 +270,7 @@ class TestStreamClaudeErrors:
         from app.routes.ai.ai import stream_claude
 
         chunks = await collect_stream(stream_claude({}))
-        assert any("ANTHROPIC_API_KEY" in c or "Error" in c for c in chunks)
+        assert chunks == ["[[LUMINA_ERROR:not_configured]]"]
 
     @pytest.mark.asyncio
     async def test_429_rate_limit_yields_friendly_message(self, monkeypatch):
@@ -282,7 +282,7 @@ class TestStreamClaudeErrors:
             chunks = await collect_stream(stream_claude({}))
 
         assert len(chunks) == 1
-        assert "límite" in chunks[0] or "🌟" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:too_many_requests]]"
 
     @pytest.mark.asyncio
     async def test_503_overload_yields_friendly_message(self, monkeypatch):
@@ -294,7 +294,7 @@ class TestStreamClaudeErrors:
             chunks = await collect_stream(stream_claude({}))
 
         assert len(chunks) == 1
-        assert "ocupada" in chunks[0] or "☕" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:overloaded]]"
 
     @pytest.mark.asyncio
     async def test_500_server_error_yields_generic_message(self, monkeypatch):
@@ -306,7 +306,7 @@ class TestStreamClaudeErrors:
             chunks = await collect_stream(stream_claude({}))
 
         assert len(chunks) == 1
-        assert "técnico" in chunks[0] or "🛠️" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:temporary]]"
 
     @pytest.mark.asyncio
     async def test_sse_content_block_delta_yields_text(self, monkeypatch):
@@ -430,7 +430,7 @@ class TestStreamClaudeErrors:
             chunks = await collect_stream(stream_claude({}))
 
         assert len(chunks) == 1
-        assert "técnico" in chunks[0] or "Lumina" in chunks[0]
+        assert chunks[0] == "[[LUMINA_ERROR:temporary]]"
 
     @pytest.mark.asyncio
     async def test_multiple_delta_events_concatenate(self, monkeypatch):
@@ -620,7 +620,9 @@ class TestAnalyzePatternsHttpErrors:
             response = client.post("/ai/analyze-patterns", json=payload)
 
         assert response.status_code == 500
-        assert "Error" in response.json()["detail"]
+        # The reason stays in the logs, never in the answer
+        assert response.json()["detail"] == "Could not analyze the patterns"
+        assert "timeout" not in response.text.lower()
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
