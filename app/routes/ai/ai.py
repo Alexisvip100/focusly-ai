@@ -160,13 +160,21 @@ class GeminiStreamParser:
 
 # ─── Streaming Assistant ──────────────────────────────────────────────────────
 
-TOO_MANY_REQUESTS = "Lumina ha alcanzado el límite de consultas permitidas por hoy. ⏳ Por favor, dale un respiro e intenta de nuevo en unos minutos. ¡Volveré pronto para ayudarte! 🌟"
-OVERLOADED = "¡Hola! Lumina está recibiendo muchísimas consultas en este momento y está un poco ocupada. 📭 Por favor, intenta de nuevo en unos segundos. ¡Estaré lista para ti de inmediato! ☕"
-TEMPORARY_ERROR = "Lumina ha experimentado un problema técnico temporal al procesar tu solicitud. 🛠️ Por favor, intenta de nuevo en un momento. ¡Gracias por tu paciencia! ✨"
-# The front recognizes this exact text (STREAM_INCOMPLETE_NOTICE in lumina.ts)
-# to show it even when the reply was cut inside an action tag.
-STREAM_INCOMPLETE = "\n\n⚠️ Lumina no pudo terminar esta respuesta. Por favor, intenta de nuevo en un momento."
-STREAM_BROKEN = "\nLumina ha experimentado un problema técnico temporal al procesar tu solicitud. 🛠️ Por favor, intenta de nuevo en un momento."
+
+# A failure is never written as reply text: it goes as a marker the client
+# swaps for its own message, in the user's language (STREAM_ERROR_RE in the
+# front's lumina.ts), and focusly-workflows keeps it out of the history.
+def stream_error(code: str) -> str:
+    return f"[[LUMINA_ERROR:{code}]]"
+
+
+TOO_MANY_REQUESTS = stream_error("too_many_requests")
+OVERLOADED = stream_error("overloaded")
+TEMPORARY_ERROR = stream_error("temporary")
+# Cut after some text was sent: what came stays, the client adds the notice
+STREAM_INCOMPLETE = stream_error("incomplete")
+STREAM_BROKEN = STREAM_INCOMPLETE
+NOT_CONFIGURED = stream_error("not_configured")
 
 
 def friendly_error(status_code: int) -> str:
@@ -191,7 +199,8 @@ async def stream_gemini(payload: dict, model: str, usage: dict | None = None):
     the token counts once the stream ends."""
     api_key = settings.GOOGLE_GENERATIVE_AI_API_KEY
     if not api_key:
-        yield "Error: GEMINI_API_KEY is not configured in focusly-ai settings."
+        print("[stream_gemini] GEMINI_API_KEY is not configured", flush=True)
+        yield NOT_CONFIGURED
         return
 
     model = resolve_gemini_model(model)
@@ -223,8 +232,9 @@ async def stream_gemini(payload: dict, model: str, usage: dict | None = None):
                         for text in parser.feed(chunk):
                             sent_text = True
                             yield text
-            except Exception:
-                yield STREAM_BROKEN
+            except Exception as e:
+                print(f"[stream_gemini] {model} stream broke: {e!r}", flush=True)
+                yield STREAM_INCOMPLETE if sent_text else TEMPORARY_ERROR
                 return
 
         if parser.error:
@@ -267,7 +277,8 @@ async def stream_claude(payload: dict, usage: dict | None = None):
     CLAUDE_FAILURES (the caller may fall back to Gemini on it)."""
     api_key = settings.ANTHROPIC_API_KEY
     if not api_key:
-        yield "Error: ANTHROPIC_API_KEY is not configured."
+        print("[stream_claude] ANTHROPIC_API_KEY is not configured", flush=True)
+        yield NOT_CONFIGURED
         return
 
     url = "https://api.anthropic.com/v1/messages"
@@ -421,7 +432,8 @@ async def chat_endpoint(body: ChatRequestSchema):
 
         # 2. Gemini
         if not settings.GOOGLE_GENERATIVE_AI_API_KEY:
-            yield "Error: No AI provider (Claude or Gemini) is properly configured in focusly-ai."
+            print("[chat] No AI provider (Claude or Gemini) is configured", flush=True)
+            yield NOT_CONFIGURED
             return
 
         model = resolve_gemini_model(body.model)
@@ -479,7 +491,8 @@ async def analyze_patterns_endpoint(body: AnalyzePatternsRequest):
             analysis = json.loads(text_response.strip())
             return {"success": True, "data": analysis}
         except Exception as e:
+            # The reason stays in the logs: the caller only needs to know it failed
+            print(f"[analyze_patterns] failed: {e!r}", flush=True)
             raise HTTPException(
-                status_code=500,
-                detail=f"Error analyzing patterns in focusly-ai: {str(e)}",
+                status_code=500, detail="Could not analyze the patterns"
             )

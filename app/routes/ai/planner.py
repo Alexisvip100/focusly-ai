@@ -57,9 +57,7 @@ async def organize_tasks(
         return plan
     except Exception as e:
         logger.exception("Planner request failed")
-        raise HTTPException(
-            status_code=500, detail=f"Failed to organize tasks: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to organize tasks")
 
 
 @router.post("/calendar", response_model=CalendarPlannerResponse)
@@ -72,9 +70,7 @@ async def calendar_planner(
         return plan
     except Exception as e:
         logger.exception("Planner request failed")
-        raise HTTPException(
-            status_code=500, detail=f"Failed to plan calendar events: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to plan calendar events")
 
 
 @router.post("/weekly", response_model=WeeklyPlanResponse)
@@ -90,9 +86,7 @@ async def weekly_planner(
         return plan
     except Exception as e:
         logger.exception("Planner request failed")
-        raise HTTPException(
-            status_code=500, detail=f"Failed to generate weekly plan: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail="Failed to generate weekly plan")
 
 
 @router.post("/improve")
@@ -108,5 +102,5 @@ async def task_improve(
     except Exception as e:
         logger.exception("Planner request failed")
         raise HTTPException(
-            status_code=500, detail=f"Failed to suggest task improvements: {str(e)}"
+            status_code=500, detail="Failed to suggest task improvements"
         )
